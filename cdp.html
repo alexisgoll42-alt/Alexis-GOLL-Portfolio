@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alexis GOLL | Accompagnement Digital Associatif</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+    <style>
+        /* --- 1. BASES & CURSEUR --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; cursor: none !important; }
+        body { font-family: 'Inter', sans-serif; background-color: #000; color: #fff; min-height: 100vh; overflow-x: hidden; }
+
+        #cursor-dot {
+            width: 15px; height: 15px; background-color: #00f2ff; border-radius: 50%;
+            position: fixed; pointer-events: none; z-index: 99999;
+            box-shadow: 0 0 20px #00f2ff; transform: translate(-50%, -50%);
+            transition: transform 0.2s, opacity 0.2s;
+        }
+
+        body::before {
+            content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("https://grainy-gradients.vercel.app/noise.svg");
+            opacity: 0.12; z-index: 9998; pointer-events: none; filter: contrast(150%);
+        }
+
+        #bg-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+
+        /* --- 2. DOCK MENU --- */
+        .dock-container {
+            position: fixed; top: 50%; left: 20px; transform: translateY(-50%);
+            z-index: 10000; display: flex; align-items: center; width: 100px;
+        }
+        .dock-panel {
+            display: flex; flex-direction: column; align-items: flex-start; gap: 0.8rem;
+            border-radius: 1.2rem; background-color: rgba(6, 0, 16, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1); padding: 0.6rem;
+            box-shadow: 10px 0 40px rgba(0,0,0,0.6), inset 0 0 10px rgba(255,255,255,0.05);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+        }
+        .dock-item {
+            position: relative; display: inline-flex; align-items: center; justify-content: center;
+            border-radius: 12px; background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            outline: none; width: 50px; height: 50px; text-decoration: none; color: #fff;
+            transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), height 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                        background-color 0.3s ease, border-color 0.3s ease;
+            transform-origin: left;
+        }
+        .dock-item:hover, .dock-item.active { border-color: #00f2ff; background-color: rgba(0, 242, 255, 0.05); }
+        .dock-item.active { border-color: #FF8C00; background-color: rgba(255, 140, 0, 0.05); }
+        .dock-item.active .dock-icon svg { color: #FF8C00; }
+        .dock-icon { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; transition: transform 0.3s; }
+        .dock-icon svg { width: 45%; height: 45%; color: #fff; transition: color 0.3s ease; }
+        .dock-item:hover .dock-icon { transform: scale(1.1); }
+        .dock-item:hover .dock-icon svg { color: #00f2ff; }
+        .dock-label {
+            position: absolute; top: 50%; left: calc(100% + 20px); width: fit-content; white-space: nowrap;
+            border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.1); background-color: rgba(6, 0, 16, 0.9);
+            padding: 0.35rem 0.8rem; font-size: 0.75rem; color: #fff;
+            transform: translateY(-50%) translateX(-15px) scale(0.9); opacity: 0; visibility: hidden;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); pointer-events: none; z-index: 100;
+        }
+        .dock-item:hover .dock-label { opacity: 1; visibility: visible; transform: translateY(-50%) translateX(0) scale(1); }
+
+        /* --- 3. LAYOUT CASE STUDY --- */
+        .case-container {
+            padding: 80px 5% 120px 140px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .back-nav { margin-bottom: 40px; }
+        .back-nav a {
+            color: #888; text-decoration: none; font-size: 0.8rem; text-transform: uppercase;
+            letter-spacing: 2px; transition: 0.3s; display: inline-flex; align-items: center; gap: 8px;
+        }
+        .back-nav a:hover { color: #FF8C00; transform: translateX(-5px); }
+
+        .hero-case { margin-bottom: 60px; }
+        .hero-case h1 {
+            font-family: 'Impact', sans-serif; font-size: clamp(3rem, 7vw, 6rem);
+            text-transform: uppercase; line-height: 0.9; margin-bottom: 20px; color: #fff;
+            letter-spacing: 2px;
+        }
+        .tags { display: flex; gap: 15px; flex-wrap: wrap; }
+        .tags span {
+            background: rgba(255, 140, 0, 0.1); border: 1px solid rgba(255, 140, 0, 0.3);
+            color: #FF8C00; padding: 8px 16px; border-radius: 30px; font-size: 0.8rem;
+            text-transform: uppercase; font-weight: bold; letter-spacing: 1px;
+        }
+
+        /* BENTO GRID */
+        .bento-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            grid-auto-rows: minmax(200px, auto);
+            gap: 20px;
+        }
+
+        .bento-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 24px;
+            padding: 40px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            transition: transform 0.4s, border-color 0.4s;
+            display: flex; flex-direction: column; justify-content: center;
+            overflow: hidden; position: relative;
+        }
+        .bento-item:hover {
+            transform: translateY(-5px);
+            border-color: rgba(255, 140, 0, 0.4);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.5);
+        }
+
+        .item-title {
+            font-family: 'Impact', sans-serif; font-size: 1.8rem; color: #fff;
+            text-transform: uppercase; letter-spacing: 2px; margin-bottom: 15px;
+        }
+        .item-text { color: #ccc; font-size: 1.05rem; line-height: 1.6; }
+        .highlight { color: #00f2ff; font-weight: bold; }
+        .highlight-orange { color: #FF8C00; font-weight: bold; }
+
+        /* Placement dans la grille */
+        .col-span-8 { grid-column: span 8; }
+        .col-span-4 { grid-column: span 4; }
+        .col-span-6 { grid-column: span 6; }
+        .col-span-12 { grid-column: span 12; }
+
+        /* Tags de services */
+        .service-tags {
+            display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px;
+        }
+        .service-tag {
+            background: rgba(0, 242, 255, 0.07); border: 1px solid rgba(0, 242, 255, 0.25);
+            color: #00f2ff; padding: 6px 14px; border-radius: 20px;
+            font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1px;
+        }
+
+        /* --- SECTIONS --- */
+        .section-block { margin-bottom: 52px; }
+
+        .section-label {
+            display: inline-flex; align-items: center; gap: 10px;
+            font-size: 0.7rem; text-transform: uppercase; letter-spacing: 4px; font-weight: 700;
+            margin-bottom: 16px;
+        }
+        .section-label .label-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .section-label.s-contexte { color: #888; }
+        .section-label.s-contexte .label-dot { background: #888; }
+        .section-label.s-objectif { color: #00f2ff; }
+        .section-label.s-objectif .label-dot { background: #00f2ff; box-shadow: 0 0 8px #00f2ff; }
+        .section-label.s-actions { color: #FF8C00; }
+        .section-label.s-actions .label-dot { background: #FF8C00; box-shadow: 0 0 8px #FF8C00; }
+        .section-label.s-resultat { color: #ffd700; }
+        .section-label.s-resultat .label-dot { background: #ffd700; box-shadow: 0 0 8px #ffd700; }
+
+        .section-divider {
+            width: 100%; height: 1px; border: none; margin-bottom: 20px;
+        }
+        .section-divider.s-contexte { background: linear-gradient(to right, rgba(136,136,136,0.25), transparent); }
+        .section-divider.s-objectif { background: linear-gradient(to right, rgba(0,242,255,0.3), transparent); }
+        .section-divider.s-actions  { background: linear-gradient(to right, rgba(255,140,0,0.3), transparent); }
+        .section-divider.s-resultat { background: linear-gradient(to right, rgba(255,215,0,0.4), transparent); }
+
+        .action-num {
+            font-family: 'Impact', sans-serif; font-size: 0.8rem; color: #FF8C00;
+            text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; opacity: 0.65;
+        }
+
+        .bento-winner-gold {
+            background: linear-gradient(135deg, rgba(255,215,0,0.1), rgba(255,140,0,0.06));
+            border-color: rgba(255,215,0,0.4) !important;
+        }
+
+        @media (max-width: 1100px) {
+            .case-container { padding: 40px 5% 150px 5%; }
+            .col-span-8, .col-span-4, .col-span-6 { grid-column: span 12; }
+            .dock-container { top: auto; bottom: 20px; left: 50%; transform: translateX(-50%); width: auto; }
+            .dock-panel { flex-direction: row; align-items: flex-end; }
+            .dock-label { top: -40px; left: 50%; transform: translateX(-50%) translateY(10px) scale(0.9); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="cursor-dot"></div>
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="dock-container">
+        <div class="dock-panel" id="dock-panel">
+            <a href="index.html" class="dock-item" aria-label="Home">
+                <div class="dock-icon"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg></div>
+                <div class="dock-label">Accueil</div>
+            </a>
+            <a href="portfolio.html" class="dock-item active" aria-label="Archive">
+                <div class="dock-icon"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg></div>
+                <div class="dock-label">Portfolio</div>
+            </a>
+            <a href="cv.html" class="dock-item" aria-label="Profile">
+                <div class="dock-icon"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></div>
+                <div class="dock-label">Profil / CV</div>
+            </a>
+            <a href="contact.html" class="dock-item" aria-label="Settings">
+                <div class="dock-icon"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg></div>
+                <div class="dock-label">Contact</div>
+            </a>
+        </div>
+    </div>
+
+    <main class="case-container">
+        <div class="back-nav">
+            <a href="portfolio.html">← Retour aux projets</a>
+        </div>
+
+        <div class="hero-case">
+            <h1>Accompagnement<br>Digital Associatif</h1>
+            <div class="tags">
+                <span>Ressourcerie</span>
+                <span>Insertion Pro</span>
+                <span>Web Strategy</span>
+                <span>E-Commerce</span>
+            </div>
+        </div>
+
+        <!-- ═══ SECTION CONTEXTE ═══ -->
+        <div class="section-block">
+            <div class="section-label s-contexte"><span class="label-dot"></span>Contexte</div>
+            <hr class="section-divider s-contexte">
+            <div class="bento-grid">
+                <div class="bento-item col-span-8">
+                    <h2 class="item-title">Dualité d'Identité</h2>
+                    <p class="item-text">Face au succès de sa ressourcerie, l'association perdait son image historique : <span class="highlight">l’accompagnement à l’insertion professionnelle</span>. L'enjeu était de séparer ces deux piliers pour restaurer un équilibre stratégique clair.</p>
+                </div>
+                <div class="bento-item col-span-4" style="align-items:center; text-align:center; justify-content:center; gap:6px;">
+                    <div style="font-size:2.5rem; margin-bottom:8px;">🤝</div>
+                    <div class="item-title" style="font-size:1rem; margin-bottom:4px;">Haute-Loire</div>
+                    <p class="item-text" style="font-size:0.9rem; color:#888;">Association Humaine</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ SECTION OBJECTIF ═══ -->
+        <div class="section-block">
+            <div class="section-label s-objectif"><span class="label-dot"></span>Objectif</div>
+            <hr class="section-divider s-objectif">
+            <div class="bento-grid">
+                <div class="bento-item col-span-12" style="flex-direction:row; align-items:center; gap:32px;">
+                    <div style="font-family:'Impact',sans-serif; font-size:4rem; color:#00f2ff; line-height:1; flex-shrink:0; text-shadow: 0 0 30px rgba(0,242,255,0.3);">→</div>
+                    <div>
+                        <h2 class="item-title" style="color:#00f2ff;">Moderniser & Différencier</h2>
+                        <p class="item-text">Clarifier la proposition de valeur digitale pour valoriser à la fois la <span class="highlight">dimension sociale</span> (insertion) et la <span class="highlight">dimension circulaire</span> (ressourcerie).</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ SECTION ACTIONS ═══ -->
+        <div class="section-block">
+            <div class="section-label s-actions"><span class="label-dot"></span>Actions</div>
+            <hr class="section-divider s-actions">
+            <div class="bento-grid">
+
+                <!-- Action 1 & 2 -->
+                <div class="bento-item col-span-6">
+                    <div class="action-num">Action 01 & 02</div>
+                    <h2 class="item-title">Audit & Pilotage</h2>
+                    <p class="item-text">Formalisation des besoins et répartition par pôles d'expertise. Gestion de projet en <span class="highlight">lien direct avec la direction</span> pour une agilité maximale.</p>
+                </div>
+
+                <!-- Action 3 : Focus Image Web -->
+                <div class="bento-item col-span-6">
+                    <div class="action-num">Action 03</div>
+                    <h2 class="item-title">Refonte & SEO</h2>
+                    <p class="item-text">Modernisation du site vitrine et optimisation du référencement pour <span class="highlight-orange">restaurer la visibilité</span> du pôle insertion auprès des partenaires locaux.</p>
+                </div>
+
+                <!-- Action 4 : Diversification Commerciale -->
+                <div class="bento-item col-span-12">
+                    <div class="action-num">Action 04</div>
+                    <h2 class="item-title" style="margin-bottom:10px;">E-Commerce & Digitalisation du Stock</h2>
+                    <p class="item-text" style="margin-bottom:24px;">Création d'une <span class="highlight">plateforme catalogue</span> pour les produits invisibles en boutique et diversification massive des canaux de vente en ligne.</p>
+                    
+                    <p class="item-text" style="color:#888; font-size:0.85rem; text-transform:uppercase; letter-spacing:1px; margin-bottom:10px;">Canaux & Outils implémentés</p>
+                    <div class="service-tags">
+                        <span class="service-tag">Leboncoin</span>
+                        <span class="service-tag">Vinted</span>
+                        <span class="service-tag">Selency</span>
+                        <span class="service-tag">Catawiki</span>
+                        <span class="service-tag">Luckyfind</span>
+                        <span class="service-tag">Newsletter</span>
+                        <span class="service-tag">Plateforme Catalogue</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ═══ SECTION RÉSULTAT ═══ -->
+        <div class="section-block">
+            <div class="section-label s-resultat"><span class="label-dot"></span>Résultat</div>
+            <hr class="section-divider s-resultat">
+            <div class="bento-grid">
+                <div class="bento-item bento-winner-gold col-span-12" style="flex-direction:row; align-items:center; gap:40px; justify-content:center; text-align:center; min-height:160px;">
+                    <div style="font-size:4.5rem; line-height:1;">✨</div>
+                    <div>
+                        <div class="item-title" style="font-size:2rem; color:#ffd700; margin-bottom:8px;">Transformation Validée</div>
+                        <p class="item-text">Site opérationnel et référencé, <span style="color:#ffd700; font-weight:bold;">diversification des revenus</span> via de nouveaux débouchés web.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Curseur
+        const cursor = document.getElementById('cursor-dot');
+        document.addEventListener('mousemove', (e) => {
+            cursor.style.left = e.clientX + 'px'; cursor.style.top = e.clientY + 'px';
+        });
+
+        document.querySelectorAll('a, .bento-item, .dock-item').forEach(item => {
+            item.addEventListener('mouseenter', () => { cursor.style.transform = 'translate(-50%, -50%) scale(2.5)'; cursor.style.opacity = '0.5'; });
+            item.addEventListener('mouseleave', () => { cursor.style.transform = 'translate(-50%, -50%) scale(1)'; cursor.style.opacity = '1'; });
+        });
+
+        // DOCK
+        const dockPanel = document.getElementById('dock-panel');
+        const dockItems = document.querySelectorAll('.dock-item');
+        const baseSize = 50, maxSize = 75, distance = 160; 
+
+        dockPanel.addEventListener('mousemove', (e) => {
+            if (window.innerWidth <= 1100) return;
+            dockItems.forEach(item => {
+                const rect = item.getBoundingClientRect();
+                const itemCenterY = rect.top + rect.height / 2;
+                const distanceToMouse = Math.abs(e.clientY - itemCenterY);
+                let newSize = baseSize;
+                if (distanceToMouse < distance) {
+                    const scale = Math.cos((distanceToMouse / distance) * (Math.PI / 2)); 
+                    newSize = baseSize + (maxSize - baseSize) * scale;
+                }
+                item.style.width = `${newSize}px`; item.style.height = `${newSize}px`;
+            });
+        });
+
+        dockPanel.addEventListener('mouseleave', () => {
+            dockItems.forEach(item => { item.style.width = `${baseSize}px`; item.style.height = `${baseSize}px`; });
+        });
+
+        // Background
+        const scene = new THREE.Scene(); 
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000); 
+        const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('bg-canvas'), antialias: true }); 
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const material = new THREE.ShaderMaterial({ 
+            uniforms: { uTime: { value: 0 } }, 
+            vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }`, 
+            fragmentShader: `
+                uniform float uTime; varying vec2 vUv; 
+                void main() { 
+                    vec2 uv = vUv - 0.5; float t = uTime * 0.1; float d = length(uv);
+                    float n = sin(uv.x * 2.0 + t) * cos(uv.y * 2.0 - t);
+                    vec3 col = mix(vec3(0.005, 0.01, 0.005), vec3(0.01, 0.05, 0.04), (smoothstep(0.8, 0.2, d) * 0.4) + n * 0.05);
+                    gl_FragColor = vec4(col, 1.0); 
+                }` 
+        });
+        scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+        function animate(t) { material.uniforms.uTime.value = t * 0.001; renderer.render(scene, camera); requestAnimationFrame(animate); } 
+        animate(0);
+
+        window.addEventListener('resize', () => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+        });
+    </script>
+</body>
+</html>

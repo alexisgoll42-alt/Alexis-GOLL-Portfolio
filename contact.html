@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alexis GOLL | Contact</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+    <style>
+        /* --- 1. BASES & CURSEUR --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; cursor: none !important; }
+        body { font-family: 'Inter', sans-serif; background-color: #000; color: #fff; overflow: hidden; height: 100vh; perspective: 1000px; }
+
+        /* Effet Grain Argentique */
+        body::before {
+            content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("https://grainy-gradients.vercel.app/noise.svg");
+            opacity: 0.1; z-index: 9998; pointer-events: none; filter: contrast(150%);
+        }
+
+        /* Le point bleu (Curseur) */
+        #cursor-dot {
+            width: 15px; height: 15px; background-color: #00f2ff; border-radius: 50%;
+            position: fixed; pointer-events: none; z-index: 99999;
+            box-shadow: 0 0 20px #00f2ff; transform: translate(-50%, -50%);
+            transition: width 0.3s cubic-bezier(0.23, 1, 0.32, 1), 
+                        height 0.3s cubic-bezier(0.23, 1, 0.32, 1), 
+                        background-color 0.3s ease, border 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        #bg-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+
+        /* --- 2. DOCK MENU VERTICAL ULTRA-SMOOTH --- */
+        .dock-container {
+            position: fixed; top: 50%; left: 20px; transform: translateY(-50%);
+            z-index: 10000; display: flex; align-items: center; width: 100px;
+        }
+        .dock-panel {
+            display: flex; flex-direction: column; align-items: flex-start; gap: 0.8rem;
+            border-radius: 1.2rem; background-color: rgba(6, 0, 16, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1); padding: 0.6rem;
+            box-shadow: 10px 0 40px rgba(0,0,0,0.6), inset 0 0 10px rgba(255,255,255,0.05);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+        }
+        .dock-item {
+            position: relative; display: inline-flex; align-items: center; justify-content: center;
+            border-radius: 12px; background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            outline: none; width: 50px; height: 50px; text-decoration: none; color: #fff;
+            transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), height 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                        background-color 0.3s ease, border-color 0.3s ease;
+            transform-origin: left;
+        }
+        .dock-item:hover, .dock-item.active { border-color: #00f2ff; background-color: rgba(0, 242, 255, 0.05); }
+        .dock-item.active { border-color: #FF8C00; background-color: rgba(255, 140, 0, 0.05); }
+        .dock-item.active .dock-icon svg { color: #FF8C00; }
+        .dock-icon { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; transition: transform 0.3s; }
+        .dock-icon svg { width: 45%; height: 45%; color: #fff; transition: color 0.3s ease; }
+        .dock-item:hover .dock-icon { transform: scale(1.1); }
+        .dock-item:hover .dock-icon svg { color: #00f2ff; }
+        .dock-item.active:hover .dock-icon svg { color: #FF8C00; }
+
+        .dock-label {
+            position: absolute; top: 50%; left: calc(100% + 20px); width: fit-content; white-space: nowrap;
+            border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.1); background-color: rgba(6, 0, 16, 0.9);
+            padding: 0.35rem 0.8rem; font-size: 0.75rem; color: #fff;
+            transform: translateY(-50%) translateX(-15px) scale(0.9); opacity: 0; visibility: hidden;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); pointer-events: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5); backdrop-filter: blur(5px); z-index: 100;
+        }
+        .dock-item:hover .dock-label { opacity: 1; visibility: visible; transform: translateY(-50%) translateX(0) scale(1); }
+
+
+        /* --- 3. LAYOUT CONTACT (Cartes Magnétiques 3D) --- */
+        .contact-wrapper {
+            height: 100vh; width: 100%; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 60px;
+            padding-left: 120px;
+        }
+
+        .contact-header { text-align: center; }
+        .contact-header h1 { font-family: 'Impact', sans-serif; font-size: clamp(4rem, 8vw, 7rem); letter-spacing: 10px; text-transform: uppercase; margin-bottom: 10px;}
+        .contact-header p { font-size: 0.9rem; letter-spacing: 5px; color: #FF8C00; text-transform: uppercase; opacity: 0.8; }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 30px;
+            max-width: 1000px;
+            width: 90%;
+            perspective: 1000px; /* Nécessaire pour l'effet 3D */
+        }
+
+        .contact-card {
+            position: relative;
+            height: 220px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            color: #fff;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            /* Transition fluide pour le retour à la normale */
+            transition: transform 0.1s ease-out, border-color 0.4s;
+            transform-style: preserve-3d;
+        }
+
+        /* Lueur interne dynamique gérée par JS */
+        .contact-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(255, 140, 0, 0.15) 0%, transparent 60%);
+            opacity: 0;
+            transition: opacity 0.4s;
+            z-index: 0;
+        }
+
+        .contact-card:hover {
+            border-color: rgba(255, 140, 0, 0.4);
+        }
+
+        .contact-card:hover::before {
+            opacity: 1;
+        }
+
+        .card-content {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            pointer-events: none; /* Laisse passer les events pour la carte */
+            transform: translateZ(30px); /* Effet de profondeur du texte */
+        }
+
+        .card-icon {
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: rgba(255, 140, 0, 0.1);
+            color: #FF8C00;
+            transition: 0.3s;
+        }
+
+        .contact-card:hover .card-icon {
+            background: #FF8C00;
+            color: #000;
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(255, 140, 0, 0.4);
+        }
+
+        .card-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            opacity: 0.6;
+        }
+
+        .card-value {
+            font-family: 'Impact', sans-serif;
+            font-size: 1.4rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+
+        /* --- 4. RESPONSIVE MOBILE --- */
+        @media (max-width: 1100px) {
+            .contact-wrapper { padding-left: 0; padding-bottom: 120px; height: auto; padding-top: 80px;}
+            .cards-grid { grid-template-columns: 1fr; gap: 20px; max-width: 400px; }
+            .contact-card { height: 180px; }
+            
+            .dock-container { top: auto; bottom: 20px; left: 50%; transform: translateX(-50%); width: auto; }
+            .dock-panel { flex-direction: row; align-items: flex-end; }
+            .dock-item { transform-origin: bottom; }
+            .dock-label { top: -40px; left: 50%; transform: translateX(-50%) translateY(10px) scale(0.9); }
+            .dock-item:hover .dock-label { transform: translateX(-50%) translateY(0) scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="cursor-dot"></div>
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="dock-container">
+        <div class="dock-panel" id="dock-panel">
+            <a href="index.html" class="dock-item" aria-label="Home">
+                <div class="dock-icon"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg></div>
+                <div class="dock-label">Accueil</div>
+            </a>
+            <a href="portfolio.html" class="dock-item" aria-label="Archive">
+                <div class="dock-icon"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg></div>
+                <div class="dock-label">Portfolio</div>
+            </a>
+            <a href="cv.html" class="dock-item" aria-label="Profile">
+                <div class="dock-icon"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></div>
+                <div class="dock-label">Profil / CV</div>
+            </a>
+            <a href="contact.html" class="dock-item active" aria-label="Settings">
+                <div class="dock-icon"><svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg></div>
+                <div class="dock-label">Contact</div>
+            </a>
+        </div>
+    </div>
+
+    <main class="contact-wrapper">
+        <div class="contact-header">
+            <h1>CONTACT</h1>
+            <p>Ready to collaborate</p>
+        </div>
+
+        <div class="cards-grid">
+            
+            <a href="mailto:alexis.goll42@gmail.com" class="contact-card">
+                <div class="card-content">
+                    <div class="card-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                    </div>
+                    <span class="card-label">Email Me</span>
+                    <span class="card-value">alexis.goll42</span>
+                </div>
+            </a>
+
+            <a href="tel:0767061152" class="contact-card">
+                <div class="card-content">
+                    <div class="card-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                    </div>
+                    <span class="card-label">Call Me</span>
+                    <span class="card-value">07 67 06 11 52</span>
+                </div>
+            </a>
+
+            <div class="contact-card" style="cursor: default;">
+                <div class="card-content">
+                    <div class="card-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                    </div>
+                    <span class="card-label">Location</span>
+                    <span class="card-value">St-Étienne</span>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // Gestion du Curseur Fluide
+        const cursor = document.getElementById('cursor-dot');
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+
+        document.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX; mouseY = e.clientY;
+            cursor.style.left = mouseX + 'px'; cursor.style.top = mouseY + 'px';
+        });
+
+        // Feedback Curseur
+        document.querySelectorAll('.contact-card, .dock-item').forEach(el => {
+            el.addEventListener('mouseenter', () => {
+                cursor.style.width = '45px'; cursor.style.height = '45px'; cursor.style.backgroundColor = 'transparent';
+                cursor.style.border = '2px solid #FF8C00'; cursor.style.boxShadow = '0 0 15px rgba(255, 140, 0, 0.5)';
+            });
+            el.addEventListener('mouseleave', () => {
+                cursor.style.width = '15px'; cursor.style.height = '15px'; cursor.style.backgroundColor = '#00f2ff';
+                cursor.style.border = 'none'; cursor.style.boxShadow = '0 0 20px #00f2ff';
+            });
+        });
+
+        // --- Logique Cartes 3D "Tilt" & Lueur ---
+        const cards = document.querySelectorAll('.contact-card');
+        
+        cards.forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left; // Position X de la souris dans la carte
+                const y = e.clientY - rect.top;  // Position Y de la souris dans la carte
+                
+                // Centre de la carte
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                
+                // Calcul de l'inclinaison (max 10 degrés)
+                const rotateX = ((y - centerY) / centerY) * -10;
+                const rotateY = ((x - centerX) / centerX) * 10;
+                
+                // Appliquer la transformation 3D
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+                
+                // Mettre à jour les variables CSS pour la lueur radiale (le ::before)
+                card.style.setProperty('--mouse-x', `${x}px`);
+                card.style.setProperty('--mouse-y', `${y}px`);
+            });
+
+            // Remise à zéro quand la souris quitte la carte
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+            });
+        });
+
+
+        // --- DOCK ---
+        const dockPanel = document.getElementById('dock-panel');
+        const dockItems = document.querySelectorAll('.dock-item');
+        const baseSize = 50, maxSize = 75, distance = 160; 
+        let animationFrameId;
+
+        dockPanel.addEventListener('mousemove', (e) => {
+            if (window.innerWidth <= 1100) return;
+            cancelAnimationFrame(animationFrameId);
+            animationFrameId = requestAnimationFrame(() => {
+                dockItems.forEach(item => {
+                    const rect = item.getBoundingClientRect();
+                    const itemCenterY = rect.top + rect.height / 2;
+                    const distanceToMouse = Math.abs(e.clientY - itemCenterY);
+                    let newSize = baseSize;
+                    if (distanceToMouse < distance) {
+                        const normalizedDistance = distanceToMouse / distance;
+                        const scale = Math.cos(normalizedDistance * (Math.PI / 2)); 
+                        newSize = baseSize + (maxSize - baseSize) * scale;
+                    }
+                    item.style.width = `${newSize}px`; item.style.height = `${newSize}px`;
+                });
+            });
+        });
+
+        dockPanel.addEventListener('mouseleave', () => {
+            cancelAnimationFrame(animationFrameId);
+            dockItems.forEach(item => { item.style.width = `${baseSize}px`; item.style.height = `${baseSize}px`; });
+        });
+
+        // Background Shader
+        const scene = new THREE.Scene(); 
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000); 
+        const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('bg-canvas'), antialias: true }); 
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const material = new THREE.ShaderMaterial({ 
+            uniforms: { uTime: { value: 0 } }, 
+            vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }`, 
+            fragmentShader: `
+                uniform float uTime; varying vec2 vUv; 
+                void main() { 
+                    vec2 uv = vUv - 0.5; float t = uTime * 0.1; float d = length(uv);
+                    float n = sin(uv.x * 2.0 + t) * cos(uv.y * 2.0 - t);
+                    vec3 col = mix(vec3(0.005, 0.002, 0.0), vec3(0.15, 0.05, 0.0), (smoothstep(0.8, 0.2, d) * 0.5) + n * 0.05);
+                    gl_FragColor = vec4(col, 1.0); 
+                }` 
+        });
+        scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+        function animate(t) { material.uniforms.uTime.value = t * 0.001; renderer.render(scene, camera); requestAnimationFrame(animate); } 
+        animate(0);
+
+        window.addEventListener('resize', () => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+        });
+    </script>
+</body>
+</html>

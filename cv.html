@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alexis GOLL | CV Interactif</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+    <style>
+        /* --- 1. BASES & CURSEUR --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; cursor: none !important; }
+        body { font-family: 'Inter', sans-serif; background-color: #000; color: #fff; min-height: 100vh; overflow-x: hidden; }
+
+        /* Le point bleu (Curseur) */
+        #cursor-dot {
+            width: 15px; height: 15px; background-color: #00f2ff; border-radius: 50%;
+            position: fixed; pointer-events: none; z-index: 99999;
+            box-shadow: 0 0 20px #00f2ff; transform: translate(-50%, -50%);
+            transition: transform 0.2s, opacity 0.2s;
+        }
+
+        /* Effet Grain Argentique */
+        body::before {
+            content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("https://grainy-gradients.vercel.app/noise.svg");
+            opacity: 0.12; z-index: 9998; pointer-events: none; filter: contrast(150%);
+        }
+
+        #bg-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+
+        /* --- 2. DOCK MENU VERTICAL ULTRA-SMOOTH --- */
+        .dock-container {
+            position: fixed;
+            top: 50%;
+            left: 20px;
+            transform: translateY(-50%);
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            width: 100px;
+        }
+
+        .dock-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.8rem;
+            border-radius: 1.2rem;
+            background-color: rgba(6, 0, 16, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 0.6rem;
+            box-shadow: 10px 0 40px rgba(0,0,0,0.6), inset 0 0 10px rgba(255,255,255,0.05);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+        }
+
+        .dock-item {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            outline: none;
+            width: 50px;
+            height: 50px;
+            text-decoration: none;
+            color: #fff;
+            transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), 
+                        height 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                        background-color 0.3s ease,
+                        border-color 0.3s ease;
+            transform-origin: left;
+        }
+
+        .dock-item:hover, .dock-item.active {
+            border-color: #00f2ff;
+            background-color: rgba(0, 242, 255, 0.05);
+        }
+
+        /* État actif pour le CV */
+        .dock-item.active {
+            border-color: #FF8C00;
+            background-color: rgba(255, 140, 0, 0.05);
+        }
+        .dock-item.active .dock-icon svg {
+            color: #FF8C00;
+        }
+
+        .dock-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        
+        .dock-icon svg {
+            width: 45%;
+            height: 45%;
+            color: #fff;
+            transition: color 0.3s ease;
+        }
+
+        .dock-item:hover .dock-icon { transform: scale(1.1); }
+        .dock-item:hover .dock-icon svg { color: #00f2ff; }
+
+        .dock-label {
+            position: absolute;
+            top: 50%;
+            left: calc(100% + 20px);
+            width: fit-content;
+            white-space: nowrap;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background-color: rgba(6, 0, 16, 0.9);
+            padding: 0.35rem 0.8rem;
+            font-size: 0.75rem;
+            color: #fff;
+            transform: translateY(-50%) translateX(-15px) scale(0.9);
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            letter-spacing: 1px;
+            pointer-events: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+            z-index: 100;
+        }
+
+        .dock-item:hover .dock-label {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(-50%) translateX(0) scale(1);
+        }
+
+        /* --- 3. LAYOUT CV --- */
+        /* Ajout d'un padding-left important (140px) pour éviter le Dock */
+        .cv-container { padding: 100px 8% 100px 140px; display: grid; grid-template-columns: 1fr 1.5fr; gap: 80px; max-width: 1600px; margin: 0 auto; }
+
+        /* Colonne Gauche */
+        .cv-left { position: sticky; top: 60px; align-self: start; }
+        .huge-name { font-family: 'Impact', sans-serif; font-size: clamp(4rem, 6vw, 7rem); line-height: 0.8; color: #fff; text-transform: uppercase; margin-bottom: 40px; }
+        
+        /* Barre de récompense et Info-bulle */
+        .award-bar {
+            background: rgba(255, 140, 0, 0.1); border: 1px solid #FF8C00; padding: 15px; border-radius: 12px;
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px;
+            transition: 0.3s;
+            position: relative; /* Nécessaire pour positionner l'info-bulle */
+        }
+        .award-bar:hover { background: rgba(255, 140, 0, 0.2); box-shadow: 0 5px 20px rgba(255, 140, 0, 0.2); }
+        .award-bar a { color: #FF8C00; font-weight: bold; text-decoration: underline; font-size: 0.85rem; text-underline-offset: 3px; }
+        
+        .info-wrapper {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .info-icon {
+            color: #FF8C00;
+            font-size: 1.1rem;
+            pointer-events: auto; /* Permet le survol même si le parent a un comportement différent */
+        }
+
+        .award-tooltip {
+            position: absolute;
+            bottom: calc(100% + 15px); /* Place la bulle au-dessus de l'icône */
+            right: -10px; /* Aligne la bulle avec la droite de l'icône */
+            background-color: rgba(15, 15, 20, 0.95);
+            border: 1px solid rgba(255, 140, 0, 0.4);
+            color: #fff;
+            padding: 12px 15px;
+            border-radius: 8px;
+            width: 260px;
+            font-size: 0.8rem;
+            line-height: 1.5;
+            text-align: right;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(10px);
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Petite flèche en bas de l'info-bulle */
+        .award-tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            right: 15px;
+            border-width: 6px;
+            border-style: solid;
+            border-color: rgba(255, 140, 0, 0.4) transparent transparent transparent;
+        }
+
+        /* Effet au survol de l'icône */
+        .info-wrapper:hover .award-tooltip {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .section-title { font-family: 'Impact', sans-serif; font-size: 1.1rem; letter-spacing: 3px; margin-bottom: 20px; color: #888; text-transform: uppercase; }
+
+        .skill-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 40px; }
+        .skill-card { background: rgba(255,255,255,0.05); padding: 12px; border-radius: 8px; text-align: center; font-size: 0.75rem; border: 1px solid rgba(255,255,255,0.1); transition: 0.3s; }
+        .skill-card:hover { border-color: #00f2ff; background: rgba(0, 242, 255, 0.05); transform: translateY(-3px); }
+
+        /* Colonne Droite */
+        .cv-right { display: flex; flex-direction: column; gap: 25px; }
+        
+        .exp-card {
+            background: #e5e5e5; color: #000; padding: 35px; border-radius: 20px;
+            position: relative; transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.4s;
+        }
+        .exp-card:hover { transform: translateY(-5px) scale(1.01); box-shadow: 0 15px 30px rgba(0,0,0,0.5); }
+
+        .exp-date { color: #FF8C00; font-family: 'Impact', sans-serif; font-size: 1.1rem; margin-bottom: 8px; display: block; }
+        .exp-company { font-size: 1.8rem; font-weight: 800; margin-bottom: 3px; }
+        .exp-subtitle { font-size: 0.7rem; letter-spacing: 1.5px; color: #555; text-transform: uppercase; margin-bottom: 15px; display: block; font-weight: 700; }
+        
+        .exp-desc { margin-bottom: 20px; }
+        .exp-desc ul { list-style: none; font-size: 0.9rem; line-height: 1.4; color: #333; }
+        .exp-desc ul li { margin-bottom: 6px; }
+        .exp-desc ul li::before { content: "→ "; color: #FF8C00; font-weight: bold; margin-right: 5px; }
+
+        .exp-footer { border-top: 1px solid rgba(0,0,0,0.1); padding-top: 15px; display: flex; justify-content: space-between; }
+        .acquis-label { font-size: 0.65rem; font-weight: 900; color: #FF8C00; }
+        .acquis-value { font-size: 0.8rem; font-weight: 700; }
+
+        /* --- 4. RESPONSIVE MOBILE --- */
+        @media (max-width: 1100px) {
+            .cv-container { grid-template-columns: 1fr; padding: 50px 5% 150px 5%; gap: 50px; }
+            .cv-left { position: relative; top: 0; }
+            .skill-grid { grid-template-columns: repeat(4, 1fr); }
+            
+            /* Le dock repasse en bas sur mobile */
+            .dock-container {
+                top: auto;
+                bottom: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: auto;
+            }
+            .dock-panel {
+                flex-direction: row;
+                align-items: flex-end;
+            }
+            .dock-item { transform-origin: bottom; }
+            .dock-label {
+                top: -40px;
+                left: 50%;
+                transform: translateX(-50%) translateY(10px) scale(0.9);
+            }
+            .dock-item:hover .dock-label { transform: translateX(-50%) translateY(0) scale(1); }
+        }
+
+        @media (max-width: 600px) {
+            .skill-grid { grid-template-columns: repeat(2, 1fr); }
+            .exp-card { padding: 25px; }
+            .huge-name { font-size: 4rem; }
+            .award-tooltip { right: auto; left: 50%; transform: translateX(-50%) translateY(10px); text-align: center; }
+            .award-tooltip::after { right: auto; left: 50%; transform: translateX(-50%); }
+            .info-wrapper:hover .award-tooltip { transform: translateX(-50%) translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div id="cursor-dot"></div>
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="dock-container">
+        <div class="dock-panel" id="dock-panel">
+            
+            <a href="index.html" class="dock-item" aria-label="Home">
+                <div class="dock-icon">
+                    <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                </div>
+                <div class="dock-label">Accueil</div>
+            </a>
+
+            <a href="portfolio.html" class="dock-item" aria-label="Archive">
+                <div class="dock-icon">
+                    <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg>
+                </div>
+                <div class="dock-label">Portfolio</div>
+            </a>
+
+            <a href="cv.html" class="dock-item active" aria-label="Profile">
+                <div class="dock-icon">
+                    <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                </div>
+                <div class="dock-label">Profil / CV</div>
+            </a>
+
+            <a href="contact.html" class="dock-item" aria-label="Settings">
+                <div class="dock-icon">
+                    <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                </div>
+                <div class="dock-label">Contact</div>
+            </a>
+
+        </div>
+    </div>
+
+    <main class="cv-container">
+        <aside class="cv-left">
+            <h1 class="huge-name">Alexis<br>GOLL</h1>
+            
+            <div class="award-bar">
+                <a href="http://but-tc-ste.fr/novalink/" target="_blank">Vainqueur concours entrepreneuriat IUT</a>
+                <div class="info-wrapper">
+                    <span class="info-icon">ⓘ</span>
+                    <div class="award-tooltip">
+                        Concours visant à créer une entreprise fictive de A à Z et présenter son projet devant un jury de professionnels.
+                    </div>
+                </div>
+            </div>
+
+            <h2 class="section-title">Compétences</h2>
+            <div class="skill-grid">
+                <div class="skill-card">Word</div><div class="skill-card">Wix</div>
+                <div class="skill-card">Excel</div><div class="skill-card">WordPress</div>
+                <div class="skill-card">PowerPoint</div><div class="skill-card">CapCut</div>
+                <div class="skill-card">Canva</div><div class="skill-card">Prismic</div>
+                <div class="skill-card">DaVinci Resolve</div>
+            </div>
+
+            <h2 class="section-title">Formations</h2>
+            <div style="font-size: 0.85rem; line-height: 1.6;">
+                <p><strong style="color:#FF8C00;">2023-2026</strong><br>BUT Techniques de Commercialisation<br><span style="color:#888;">IUT Jean-Monnet, Saint-Étienne</span></p>
+                <br>
+                <p><strong style="color:#FF8C00;">2023</strong><br>Baccalauréat Général<br><span style="color:#888;">Lycée Saint-Michel, Saint-Étienne</span></p>
+            </div>
+        </aside>
+
+        <section class="cv-right">
+            <h2 class="section-title">Expériences</h2>
+
+            <div class="exp-card">
+                <span class="exp-date">SEPT 25 - AOÛT 26</span>
+                <h3 class="exp-company">Comité Loire Tennis</h3>
+                <span class="exp-subtitle">Alternance Communication Digitale</span>
+                <div class="exp-desc">
+                    <ul>
+                        <li>Mise à jour du site Internet</li>
+                        <li>Alimentation des réseaux sociaux</li>
+                        <li>Création de supports visuels</li>
+                    </ul>
+                </div>
+                <div class="exp-footer"><span class="acquis-label">ACQUIS</span><span class="acquis-value">Communication & Autonomie</span></div>
+            </div>
+
+            <div class="exp-card">
+                <span class="exp-date">MAI - JUIN 2025</span>
+                <h3 class="exp-company">Comité Loire Tennis</h3>
+                <span class="exp-subtitle">Stage Communication Digitale</span>
+                <div class="exp-desc">
+                    <ul>
+                        <li>Mise à jour du site Internet</li>
+                        <li>Alimentation des réseaux sociaux</li>
+                        <li>Création de supports visuels</li>
+                    </ul>
+                </div>
+                <div class="exp-footer"><span class="acquis-label">ACQUIS</span><span class="acquis-value">Outils Web & Graphisme</span></div>
+            </div>
+
+            <div class="exp-card">
+                <span class="exp-date">SEPT 24 - JUIL 25</span>
+                <h3 class="exp-company">Auchan Retail</h3>
+                <span class="exp-subtitle">Hôte de Caisse</span>
+                <div class="exp-desc">
+                    <ul>
+                        <li>Gestion d'une caisse</li>
+                        <li>Gestion de caisses LSA</li>
+                    </ul>
+                </div>
+                <div class="exp-footer"><span class="acquis-label">ACQUIS</span><span class="acquis-value">Rigueur & Relationnel</span></div>
+            </div>
+
+            <div class="exp-card">
+                <span class="exp-date">JUIN 2024</span>
+                <h3 class="exp-company">U Express</h3>
+                <span class="exp-subtitle">Employé Polyvalent</span>
+                <div class="exp-desc">
+                    <ul>
+                        <li>Mise en rayon et gestion de stock</li>
+                        <li>Suivi de la caisse (sato)</li>
+                        <li>Services (gaz, colis)</li>
+                    </ul>
+                </div>
+                <div class="exp-footer"><span class="acquis-label">ACQUIS</span><span class="acquis-value">Polyvalence & Logistique</span></div>
+            </div>
+
+            <div class="exp-card">
+                <span class="exp-date">MAI 2024</span>
+                <h3 class="exp-company">Opel BOUGAULT</h3>
+                <span class="exp-subtitle">Stage en Vente</span>
+                <div class="exp-desc">
+                    <ul>
+                        <li>Service client</li>
+                        <li>Accompagnement processus de vente</li>
+                    </ul>
+                </div>
+                <div class="exp-footer"><span class="acquis-label">ACQUIS</span><span class="acquis-value">Techniques de Vente</span></div>
+            </div>
+
+            <div class="exp-card">
+                <span class="exp-date">JUIN 2021</span>
+                <h3 class="exp-company">Marché U</h3>
+                <span class="exp-subtitle">Employé Polyvalent</span>
+                <div class="exp-desc">
+                    <ul>
+                        <li>Mise en rayon et gestion de stock</li>
+                        <li>Gestion de caisse</li>
+                    </ul>
+                </div>
+                <div class="exp-footer"><span class="acquis-label">ACQUIS</span><span class="acquis-value">Première Expérience Pro</span></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Gestion du Curseur Fluide
+        const cursor = document.getElementById('cursor-dot');
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+        
+        document.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+            cursor.style.left = mouseX + 'px';
+            cursor.style.top = mouseY + 'px';
+        });
+
+        // Effet de survol pour le curseur sur les liens, le dock, et l'info-bulle
+        document.querySelectorAll('a, .dock-item, .exp-card, .info-wrapper').forEach(item => {
+            item.addEventListener('mouseenter', () => {
+                cursor.style.transform = 'translate(-50%, -50%) scale(2.5)';
+                cursor.style.opacity = '0.5';
+            });
+            item.addEventListener('mouseleave', () => {
+                cursor.style.transform = 'translate(-50%, -50%) scale(1)';
+                cursor.style.opacity = '1';
+            });
+        });
+
+        // --- Logique du DOCK Mac OS ULTRA-SMOOTH ---
+        const dockPanel = document.getElementById('dock-panel');
+        const dockItems = document.querySelectorAll('.dock-item');
+        const baseSize = 50;
+        const maxSize = 75; 
+        const distance = 160; 
+
+        let animationFrameId;
+
+        dockPanel.addEventListener('mousemove', (e) => {
+            if (window.innerWidth <= 1100) return; // Désactivé sur mobile/tablette
+
+            cancelAnimationFrame(animationFrameId);
+            animationFrameId = requestAnimationFrame(() => {
+                dockItems.forEach(item => {
+                    const rect = item.getBoundingClientRect();
+                    const itemCenterY = rect.top + rect.height / 2;
+                    const distanceToMouse = Math.abs(e.clientY - itemCenterY);
+
+                    let newSize = baseSize;
+                    if (distanceToMouse < distance) {
+                        const normalizedDistance = distanceToMouse / distance;
+                        const scale = Math.cos(normalizedDistance * (Math.PI / 2)); 
+                        newSize = baseSize + (maxSize - baseSize) * scale;
+                    }
+
+                    item.style.width = `${newSize}px`;
+                    item.style.height = `${newSize}px`;
+                });
+            });
+        });
+
+        dockPanel.addEventListener('mouseleave', () => {
+            cancelAnimationFrame(animationFrameId);
+            dockItems.forEach(item => {
+                item.style.width = `${baseSize}px`;
+                item.style.height = `${baseSize}px`;
+            });
+        });
+
+        // Background Three.js d'origine
+        const scene = new THREE.Scene(); 
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000); 
+        const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('bg-canvas'), antialias: true }); 
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const material = new THREE.ShaderMaterial({ 
+            uniforms: { uTime: { value: 0 } }, 
+            vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }`, 
+            fragmentShader: `
+                uniform float uTime; 
+                varying vec2 vUv; 
+                void main() { 
+                    vec2 uv = vUv - 0.5; 
+                    float t = uTime * 0.1;
+                    float d = length(uv);
+                    float n = sin(uv.x * 1.8 + t) * cos(uv.y * 1.8 - t);
+                    vec3 col = mix(vec3(0.005, 0.002, 0.0), vec3(0.12, 0.04, 0.0), (smoothstep(0.8, 0.2, d) * 0.4) + n * 0.05);
+                    gl_FragColor = vec4(col, 1.0); 
+                }` 
+        });
+        scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+        function animate(t) { material.uniforms.uTime.value = t * 0.001; renderer.render(scene, camera); requestAnimationFrame(animate); } 
+        animate(0);
+
+        window.addEventListener('resize', () => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+        });
+    </script>
+</body>
+</html>
